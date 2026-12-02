@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.10.0 (2026-12-02)
 
 ### Added
 - Right-to-left and bidirectional text: `direction` on elements (`'ltr'`,
