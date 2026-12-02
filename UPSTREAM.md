@@ -829,7 +829,9 @@ adding a recorded operation to `IRenderContext` / `DisplayList` if needed.
 Where the fork deliberately differs from upstream, the code says so in a
 `// canvas-editor-pdf:` comment (`grep -rn "canvas-editor-pdf:" src`). Keep
 those lines when copying an upstream hunk over them, and log any new one in
-the review block.
+the review block. One that touches most hunks of `TextParticle`: left-to-right
+text is filled one element at a time, not in runs (see AGENTS.md, render
+layer).
 
 Do **not** re-derive an algorithm "the way it should work". A rewritten port
 of the nested-list numbering once shipped broken; faithful copies also stay

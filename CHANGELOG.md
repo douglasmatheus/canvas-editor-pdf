@@ -32,6 +32,13 @@
   throw.
 - An empty control's placeholder is left out of the PDF. An image placeholder
   used to leave a blank space of its size.
+- Text in a size that is not a whole number of points (18px, 14px, 10.5px…)
+  is drawn at that size. jsPDF rounded it down, so the text came out slightly
+  small and right-to-left lines fell short of the right margin.
+- A font family named in lowercase (`'arial'`) is placed like any other; its
+  text could drift from the layout and run into the next word.
+- Every graphics state saved while drawing text is restored again; each fill
+  used to leave one open.
 
 ## 0.9.0 (2026-11-14)
 

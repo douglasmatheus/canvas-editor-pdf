@@ -52,6 +52,7 @@ type IMatrix = [number, number, number, number, number, number]
 interface IReplayState {
   matrix: IMatrix
   direction?: CanvasDirection
+  font?: string
 }
 
 type IBidiDirection = 'ltr' | 'rtl'
@@ -157,6 +158,8 @@ export class PdfRenderer {
         const value = operation.value
         if (operation.property === 'font') {
           ctx.font = quoteFontFamily(value as string)
+          state = { ...state, font: value as string }
+          this._setExactFontSize(pdf, value as string)
           continue
         }
         if (operation.property === 'direction') {
@@ -186,7 +189,20 @@ export class PdfRenderer {
       } else {
         ;(ctx as any)[operation.type](...operation.args)
       }
+      // jsPDF's context2d restore sets the saved font again, size rounded
+      if (operation.type === 'restore' && state.font) {
+        this._setExactFontSize(pdf, state.font)
+      }
     }
+  }
+
+  // jsPDF's context2d sets the font size in whole points, rounded down
+  // (Math.floor(px * scaleFactor)): 18px became 13pt instead of 13.5, so text
+  // came out smaller than the layout measured it and a run fell short of its
+  // place. Set the exact size after it.
+  private _setExactFontSize(pdf: jsPDF, font: string): void {
+    const size = /(\d*\.?\d+)px/.exec(font)
+    if (size) pdf.setFontSize(Number(size[1]) * pdf.internal.scaleFactor)
   }
 
   private _fillText(

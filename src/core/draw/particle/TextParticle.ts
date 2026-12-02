@@ -276,16 +276,21 @@ export class TextParticle {
       this.curColor = element.color
       return
     }
-    // 样式发生改变
-    if (
-      (this.curStyle && element.style !== this.curStyle) ||
-      element.color !== this.curColor
-    ) {
+    // canvas-editor-pdf: differs from upstream, which fills a run of elements
+    // that share a style and colour at once. Here the layout measures text on
+    // the platform canvas but jsPDF draws it, and the two do not agree on
+    // every width (a family or face jsPDF lacks falls back to another font,
+    // and so on), so a run would drift from the places the layout gave its
+    // letters. Each element is filled on its own, at its place. Directional
+    // text keeps runs (above): it is shaped and reordered as a whole. This
+    // used to happen by accident: the style was stored lowercased and never
+    // matched again, so a family named in lowercase ('arial') drew runs.
+    if (this.text) {
       this.complete()
       this._setCurXY(x, y)
     }
     this.text += element.value
-    this.curStyle = element.style.toLocaleLowerCase()
+    this.curStyle = element.style
     this.curColor = element.color
     this.bold = element.bold
     this.italic = element.italic
@@ -321,7 +326,6 @@ export class TextParticle {
       /\bitalic\b/.test(fontStyle) ? 'italic' : '',
       /\bbold\b/.test(fontStyle) ? 'bold' : 'normal'
     )
-    this.ctx2d.setCharSpace(0.1)
     this.ctx2d.fillStyle = color || this.options.defaultColor
     this.ctx2d.direction = direction
     this.ctx2d.textAlign = 'left'
@@ -446,15 +450,13 @@ export class TextParticle {
     // if (this.curStyle.includes('Microsoft YaHei')) {
     //   this.curStyle = this.curStyle.replace('Microsoft YaHei', 'Yahei')
     // }
-    this.ctx2d.font = this.curStyle.toLowerCase()
+    // canvas-editor-pdf: jsPDF picks the face through setFont. (No second
+    // save here, as upstream: one used to be left open on every fill.)
+    const style = this.curStyle.toLowerCase()
+    this.ctx2d.font = style
     const fontWeight = this.bold ? 'bold' : 'normal'
     const fontItalic = this.italic ? 'italic' : ''
-    // this.draw.getPdf().setFontSize(this.size)
-    this.ctx2d.setFont(this.curStyle.split('px ')[1], fontItalic, fontWeight)
-    this.ctx2d.setCharSpace(0.1) // https://jsfiddle.net/pg7byu80/5/
-    // this.draw.getPdf().internal.write(0, "Tw")
-    // this.draw.getPdf().text(this.text, this.curX, this.curY) // attempt to apply the font globally every time you add some text - currently unsuccessful
-    this.ctx2d.save()
+    this.ctx2d.setFont(style.split('px ')[1], fontItalic, fontWeight)
     this.ctx2d.fillStyle = this.curColor || this.options.defaultColor
     this._fillText(this.text, this.curX, this.curY)
     this.ctx2d.restore()
