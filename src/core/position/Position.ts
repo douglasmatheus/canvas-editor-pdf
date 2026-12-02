@@ -19,7 +19,10 @@ import {
 } from '../../interface/Position'
 import { DrawPdf } from '../draw/DrawPdf'
 import { EditorMode, EditorZone } from '../../dataset/enum/Editor'
+import { TextDirection } from '../../dataset/enum/TextDirection'
+import { BidiResolver } from '../bidi/resolver/BidiResolver'
 import { deepClone, isRectIntersect } from '../../utils'
+import { getRotatedRectSize } from '../../utils/image'
 import { ImageDisplay } from '../../dataset/enum/Common'
 import { DeepRequired } from '../../interface/Common'
 // import { EventBus } from '../event/eventbus/EventBus'
@@ -46,6 +49,7 @@ export class Position {
   private draw: DrawPdf
   // private eventBus: EventBus<EventBusMap>
   private options: DeepRequired<IEditorOption>
+  private bidiResolver: BidiResolver | null = null
 
   constructor(draw: DrawPdf) {
     this.positionList = []
@@ -403,6 +407,7 @@ export class Position {
       const effectiveInnerWidth =
         inColumn && columnLayout ? columnLayout.width : innerWidth
       x += columnOffset
+      let rowOffsetX = curRow.offsetX || 0
       // 行存在环绕的可能性均不设置行布局
       if (!curRow.isSurround) {
         // 计算行偏移量（行居中、居右）
@@ -414,15 +419,45 @@ export class Position {
         const offsetRight =
           (indentRightElement?.indentRight || 0) * this.options.scale
         const curRowWidth = curRow.width + (curRow.offsetX || 0) + offsetRight
+        const isRightAlign =
+          curRow.rowFlex === RowFlex.RIGHT ||
+          (curRow.rowFlex === RowFlex.START &&
+            curRow.direction === TextDirection.RTL) ||
+          (curRow.rowFlex === RowFlex.END &&
+            curRow.direction !== TextDirection.RTL) ||
+          (!curRow.rowFlex && curRow.direction === TextDirection.RTL)
         if (curRow.rowFlex === RowFlex.CENTER) {
           x += (effectiveInnerWidth - curRowWidth) / 2
-        } else if (curRow.rowFlex === RowFlex.RIGHT) {
+        } else if (isRightAlign) {
           x += effectiveInnerWidth - curRowWidth
+          // RTL 右对齐已在可用宽度中预留列表/缩进空间
+          if (curRow.direction === TextDirection.RTL) rowOffsetX = 0
         }
       }
       // 当前行X/Y轴偏移量
-      x += curRow.offsetX || 0
+      x += rowOffsetX
       y += curRow.offsetY || 0
+      // 默认 LTR 行不创建 BiDi 结果；方向行仅派生视觉坐标，逻辑下标不变
+      const bidiResult = curRow.direction
+        ? (this.bidiResolver ??= new BidiResolver()).resolve(
+            curRow.elementList,
+            curRow.direction
+          )
+        : null
+      const visualXList = bidiResult
+        ? new Array<number>(curRow.elementList.length)
+        : null
+      if (bidiResult && visualXList) {
+        let visualX = x
+        for (const visualIndex of bidiResult.visualIndexes) {
+          const visualElement = curRow.elementList[visualIndex]
+          visualXList[visualIndex] = visualX
+          visualX +=
+            (visualElement.left || 0) +
+            (visualElement.translateX || 0) * scale +
+            visualElement.metrics.width
+        }
+      }
       // 当前td所在位置
       const tablePreX = x
       const tablePreY = y
@@ -441,6 +476,7 @@ export class Position {
             element.type === ElementType.LATEX)
             ? curRow.ascent - metrics.height
             : curRow.ascent
+        if (visualXList) x = visualXList[j]
         // 偏移量（内部计算使用）
         if (element.left) {
           x += element.left
@@ -463,6 +499,7 @@ export class Position {
           lineHeight: curRow.height,
           isFirstLetter: j === 0,
           isLastLetter: j === curRow.elementList.length - 1,
+          ...(bidiResult ? { bidiLevel: bidiResult.levels[j] } : {}),
           columnIndex: curRow.columnIndex,
           coordinate: {
             leftTop: [x, y],
@@ -1373,12 +1410,19 @@ export class Position {
         const surroundElement = surroundElementList[s]
         const floatPosition = surroundElement.imgFloatPosition!
         if (floatPosition.pageNo !== pageNo) continue
+        const width = surroundElement.width! * scale
+        const height = surroundElement.height! * scale
+        const rotatedSize = getRotatedRectSize(
+          width,
+          height,
+          surroundElement.imgRotation || 0
+        )
         const surroundRect = {
           ...floatPosition,
-          x: floatPosition.x * scale,
-          y: floatPosition.y * scale,
-          width: surroundElement.width! * scale,
-          height: surroundElement.height! * scale
+          x: floatPosition.x * scale + (rotatedSize.width - width) / 2,
+          y: floatPosition.y * scale + (rotatedSize.height - height) / 2,
+          width: rotatedSize.width,
+          height: rotatedSize.height
         }
         if (isRectIntersect(rowElementRect, surroundRect)) {
           row.isSurround = true

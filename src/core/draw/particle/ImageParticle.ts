@@ -1,9 +1,11 @@
 import type { IRenderContext } from '../../render/model/RenderContext'
 import { EDITOR_PREFIX } from '../../../dataset/constant/Editor'
+import { ImageDisplay } from '../../../dataset/enum/Common'
 import { IEditorOption } from '../../../interface/Editor'
 import { ElementType } from '../../../dataset/enum/Element'
 import { IElement } from '../../../interface/Element'
 import { convertStringToBase64 } from '../../../utils'
+import { getRotatedRectSize, normalizeRotation } from '../../../utils/image'
 import { DrawPdf } from '../DrawPdf'
 import { DeepRequired } from '../../../interface/Common'
 import { platform } from '../../../platform/current'
@@ -243,8 +245,33 @@ export class ImageParticle {
     const { scale } = this.options
     const width = element.width! * scale
     const height = element.height! * scale
-    this._drawImageWithCrop(ctx2d, element.value, element, x, y, width, height)
-    this._renderCaption(ctx2d, element, x, y, width, height)
+    const rotation = normalizeRotation(element.imgRotation || 0)
+    const isFloat =
+      element.imgDisplay === ImageDisplay.SURROUND ||
+      element.imgDisplay === ImageDisplay.FLOAT_TOP ||
+      element.imgDisplay === ImageDisplay.FLOAT_BOTTOM
+    // 行内图片以旋转外接框为排版占位，原图在外接框内居中绘制
+    const { width: layoutWidth, height: layoutHeight } = isFloat
+      ? { width, height }
+      : getRotatedRectSize(width, height, rotation)
+    if (rotation) {
+      ctx2d.save()
+      ctx2d.translate(x + layoutWidth / 2, y + layoutHeight / 2)
+      ctx2d.rotate((rotation * Math.PI) / 180)
+      this._drawImageWithCrop(
+        ctx2d,
+        element.value,
+        element,
+        -width / 2,
+        -height / 2,
+        width,
+        height
+      )
+      ctx2d.restore()
+    } else {
+      this._drawImageWithCrop(ctx2d, element.value, element, x, y, width, height)
+    }
+    this._renderCaption(ctx2d, element, x, y, layoutWidth, layoutHeight)
   }
 }
 

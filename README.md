@@ -156,6 +156,14 @@ Text in a family that isn't registered (including `defaultFont`) falls back to
 a standard PDF font, which garbles CJK. When that happens `render()` logs a
 `console.warn` naming the family, once per family.
 
+Right-to-left text needs a family with Hebrew or Arabic glyphs (Arial has
+both). Hebrew points and Arabic harakat are placed over their letters by a
+fallback rule (as HarfBuzz does for fonts without mark positioning), so they
+can sit slightly off where the font's own data would put them. A Hebrew or
+Arabic word inside a left-to-right paragraph needs no `direction`. To keep
+such words whole at line ends, add their letters to `letterClass`, as in the
+editor (by default only English letters count as words).
+
 ### Bundled font set
 
 - **Arial** (regular, bold, italic, bold-italic)

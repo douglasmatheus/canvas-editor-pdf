@@ -1,5 +1,6 @@
 import { ZERO } from '../../dataset/constant/Common'
 import { RowFlex } from '../../dataset/enum/Row'
+import { getBidiRunDirection } from '../bidi/resolver/BidiGeometry'
 import {
   IComputeRowListPayload,
   IDrawFloatPayload,
@@ -221,7 +222,11 @@ export class DrawPdf {
     })
     pageComponentData.forEach(datas => {
       if (datas) {
-        datas = this.filterAssistElement(datas)
+        // in place: datas is the zone's own list (data.main…), and filter
+        // returns a new one
+        const filtered = this.filterAssistElement(datas)
+        for (let i = 0; i < filtered.length; i++) datas[i] = filtered[i]
+        datas.length = filtered.length
       }
     })
     this.elementList = data.main
@@ -488,11 +493,16 @@ export class DrawPdf {
         }
       }
       if (!element.controlId) return true
+      // A placeholder is left out, as upstream's print mode does by default
+      // (filterEmptyControl); blanking its value left an image placeholder's
+      // box on the page.
+      if (element.controlComponent === ControlComponent.PLACEHOLDER) {
+        return false
+      }
       // if (element.control?.minWidth) {
       if (
         element.controlComponent === ControlComponent.PREFIX ||
-        element.controlComponent === ControlComponent.POSTFIX ||
-        element.controlComponent === ControlComponent.PLACEHOLDER
+        element.controlComponent === ControlComponent.POSTFIX
       ) {
         element.value = ''
         return true
@@ -1023,7 +1033,11 @@ export class DrawPdf {
     }
     pageComponentData.forEach(datas => {
       if (datas) {
-        datas = this.filterAssistElement(datas)
+        // in place: datas is the zone's own list (data.main…), and filter
+        // returns a new one
+        const filtered = this.filterAssistElement(datas)
+        for (let i = 0; i < filtered.length; i++) datas[i] = filtered[i]
+        datas.length = filtered.length
       }
     })
     this.setEditorData({
@@ -1249,7 +1263,9 @@ export class DrawPdf {
             y + marginHeight - highlightMarginHeight, // 先减去行margin，再加上高亮margin
             element.metrics.width + offsetX,
             rowContentHeight - 2 * marginHeight + 2 * highlightMarginHeight,
-            element.highlight || activeBackgroundColor
+            element.highlight || activeBackgroundColor,
+            undefined,
+            !!curRow.direction
           )
           //     } else
           // if (preElement?.highlight) {
@@ -1307,10 +1323,16 @@ export class DrawPdf {
         // 当前元素位置信息（表格跨页片段行优先使用片段位置）
         const {
           ascent: offsetY,
+          bidiLevel,
           coordinate: {
             leftTop: [x, y]
           }
         } = curRow.fragmentPosition || positionList[curRow.startIndex + j]
+        // canvas-editor-pdf: differs from upstream, which only sets it. The
+        // level also marks an element of a bidi row for TextParticle.record
+        // (see LayoutEngine._setRowDirection), so clear one left by an
+        // earlier layout where the element sat in such a row.
+        element.bidiLevel = curRow.direction ? bidiLevel : undefined
         // offY += y
         const preElement = curRow.elementList[j - 1]
         // 元素绘制
@@ -1347,25 +1369,46 @@ export class DrawPdf {
             curRow.tableFragment
           )
         } else if (element.type === ElementType.HYPERLINK) {
+          if (curRow.direction) {
+            // 方向行共享整形和 BiDi run，避免逐元素绘制破坏连写
+            if (!element.color) {
+              element.color = this.options.defaultHyperlinkColor
+            }
+            if (element.underline === undefined) element.underline = true
+            this.textParticle.record(ctx2d, element, x, y + offsetY)
+          } else {
+            // 普通 LTR 保留原超链接绘制路径
+            this.textParticle.complete()
+            this.hyperlinkParticle.render(
+              ctx2d,
+              element,
+              x,
+              y + offsetY
+            )
+          }
+        } else if (element.type === ElementType.LABEL) {
           this.textParticle.complete()
-          this.hyperlinkParticle.render(
+          this.labelParticle.render(
             ctx2d,
             element,
             x,
-            y + offsetY
+            y + offsetY,
+            curRow.direction
           )
-        } else if (element.type === ElementType.LABEL) {
-          this.textParticle.complete()
-          this.labelParticle.render(ctx2d, element, x, y + offsetY)
         } else if (element.type === ElementType.DATE) {
           const nextElement = curRow.elementList[j + 1]
-          // 释放之前的
-          if (!preElement || preElement.dateId !== element.dateId) {
+          // LTR 保持原日期分段；方向行与相邻文本共享完整整形 run
+          if (
+            !curRow.direction &&
+            (!preElement || preElement.dateId !== element.dateId)
+          ) {
             this.textParticle.complete()
           }
           this.textParticle.record(ctx2d, element, x, y + offsetY)
-          if (!nextElement || nextElement.dateId !== element.dateId) {
-            // 手动触发渲染
+          if (
+            !curRow.direction &&
+            (!nextElement || nextElement.dateId !== element.dateId)
+          ) {
             this.textParticle.complete()
           }
         } else if (
@@ -1377,7 +1420,10 @@ export class DrawPdf {
             ctx2d,
             element,
             x,
-            y + offsetY
+            y + offsetY,
+            curRow.direction
+              ? getBidiRunDirection(bidiLevel, curRow.direction)
+              : undefined
           )
         } else if (element.type === ElementType.SUBSCRIPT) {
           this.underline.render(ctx2d)
@@ -1386,7 +1432,10 @@ export class DrawPdf {
             ctx2d,
             element,
             x,
-            y + offsetY
+            y + offsetY,
+            curRow.direction
+              ? getBidiRunDirection(bidiLevel, curRow.direction)
+              : undefined
           )
         } else if (element.type === ElementType.SEPARATOR) {
           this.separatorParticle.render(ctx2d, element, x, y)
@@ -1423,8 +1472,9 @@ export class DrawPdf {
           // 制表位命中位点时的前导符填充
           this.textParticle.renderTabLeader(ctx2d, element, x, y + offsetY)
         } else if (
-          element.rowFlex === RowFlex.ALIGNMENT ||
-          element.rowFlex === RowFlex.JUSTIFY
+          !curRow.direction &&
+          (element.rowFlex === RowFlex.ALIGNMENT ||
+            element.rowFlex === RowFlex.JUSTIFY)
         ) {
           // 如果是两端对齐，因canvas目前不支持letterSpacing需单独绘制文本
           this.textParticle.record(ctx2d, element, x, y + offsetY)
@@ -1445,7 +1495,7 @@ export class DrawPdf {
           if (
             element.width ||
             element.letterSpacing ||
-            PUNCTUATION_REG.test(element.value)
+            (!curRow.direction && PUNCTUATION_REG.test(element.value))
           ) {
             this.textParticle.complete()
           }
@@ -1515,7 +1565,8 @@ export class DrawPdf {
             metrics.width + offsetX,
             0,
             color,
-            element.textDecoration?.style
+            element.textDecoration?.style,
+            !!curRow.direction
           )
         } else if (preElement?.underline || preElement?.control?.underline) {
           this.underline.render(ctx2d)
@@ -1556,7 +1607,11 @@ export class DrawPdf {
               ctx2d,
               x,
               adjustY,
-              metrics.width
+              metrics.width,
+              undefined,
+              undefined,
+              undefined,
+              !!curRow.direction
             )
           }
         } else if (preElement?.strikeout) {

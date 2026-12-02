@@ -16,10 +16,16 @@ import {
   getFirstLineIndentElement,
   getIsBlockElement
 } from '../../utils/element'
+import { getRotatedRectSize } from '../../utils/image'
 import { shrinkColgroupToWidth } from '../../utils/table'
 import type { Context2d } from 'jspdf'
 import type { DrawPdf } from '../draw/DrawPdf'
 import type { TextParticle } from '../draw/particle/TextParticle'
+import { TextDirection } from '../../dataset/enum/TextDirection'
+import { BidiResolver } from '../bidi/resolver/BidiResolver'
+import { justifyDirectionalText } from '../bidi/shape/ArabicJustify'
+// canvas-editor-pdf: see _setRowDirection and the text measuring
+import { JOINING_SCRIPT_REG, RIGHT_TO_LEFT_REG } from '../../utils/script'
 
 // 多次文本测量与宽度累加存在浮点误差，不能据此拆出额外一行
 const WIDTH_EPSILON = 1e-8
@@ -40,6 +46,7 @@ export interface IComputePageListResult {
 
 export class LayoutEngine {
   private draw: DrawPdf
+  private bidiResolver: BidiResolver | null = null
   private controlMinWidthPlaceholderElementListSet = new WeakSet<IElement[]>()
 
   constructor(draw: DrawPdf) {
@@ -84,6 +91,7 @@ export class LayoutEngine {
     const defaultBasicRowMarginHeight = draw.getDefaultBasicRowMarginHeight()
     const ctx2d = draw.getCtx2d()
     const textParticle = draw.getTextParticle()
+    textParticle.clearNativeTextShaperCache()
     const listParticle = draw.getListParticle()
     // 还原最小宽度控件占位
     this.consumeControlMinWidthPlaceholders(elementList)
@@ -210,22 +218,24 @@ export class LayoutEngine {
           metrics.height = 0
           metrics.boundingBoxDescent = 0
         } else {
-          const elementWidth = element.width! * scale
-          const elementHeight = element.height! * scale
-          // 图片超出尺寸后自适应（图片大小大于可用宽度时）
+          const originalWidth = element.width! * scale
+          const originalHeight = element.height! * scale
+          const rotation =
+            element.type === ElementType.IMAGE ? element.imgRotation || 0 : 0
+          const { width: elementWidth, height: elementHeight } =
+            getRotatedRectSize(originalWidth, originalHeight, rotation)
+          // 旋转图片按外接框占位，超出可用宽度时等比缩小原图
           if (elementWidth > availableWidth) {
-            const adaptiveHeight =
-              (elementHeight * availableWidth) / elementWidth
-            element.width = availableWidth / scale
-            element.height = adaptiveHeight / scale
+            const adaptiveScale = availableWidth / elementWidth
+            element.width = (originalWidth * adaptiveScale) / scale
+            element.height = (originalHeight * adaptiveScale) / scale
             metrics.width = availableWidth
-            metrics.height = adaptiveHeight
-            metrics.boundingBoxDescent = adaptiveHeight
+            metrics.height = elementHeight * adaptiveScale
           } else {
             metrics.width = elementWidth
             metrics.height = elementHeight
-            metrics.boundingBoxDescent = elementHeight
           }
+          metrics.boundingBoxDescent = metrics.height
           // 增加题注高度
           if (element.imgCaption?.value) {
             const fontSize = element.imgCaption.size || imgCaption.size
@@ -456,7 +466,27 @@ export class LayoutEngine {
         }
         metrics.height = (element.actualSize || size) * scale
         ctx2d.font = draw.getFont(element)
-        const fontMetrics = textParticle.measureText(ctx2d, element)
+        const direction =
+          element.direction ?? options.defaultDirection ?? TextDirection.LTR
+        // canvas-editor-pdf: differs from upstream, which measures every LTR
+        // element on its own. An Arabic-script letter in an LTR paragraph is
+        // measured inside its word, as in a directional paragraph: the editor
+        // fills the whole run at once and shows the word at its joined width,
+        // but the PDF draws it at the place this layout gives it (see
+        // _setRowDirection), so measured alone the next word would overlap
+        // it. Other LTR text, Hebrew included, is measured as upstream does.
+        const fontMetrics =
+          direction === TextDirection.LTR &&
+          !JOINING_SCRIPT_REG.test(element.value)
+            ? textParticle.measureText(ctx2d, element)
+            : {
+                width: textParticle.measureTextInContext(
+                  ctx2d,
+                  elementList,
+                  i,
+                  direction
+                )
+              }
         metrics.width = fontMetrics.width * scale
         if (element.letterSpacing) {
           metrics.width += element.letterSpacing * scale
@@ -742,6 +772,7 @@ export class LayoutEngine {
       }
       // 行结束时逻辑
       if (isWrap || i === elementList.length - 1) {
+        this._setRowDirection(curRow, options.defaultDirection)
         // 段后间距：段落末行增加高度
         // 换行符归属于下一段落元素集合，需从当前段落末尾元素读取
         if (isWrap && element.value === ZERO && !element.listWrap) {
@@ -785,13 +816,33 @@ export class LayoutEngine {
               ? curRow.elementList.slice(1)
               : curRow.elementList
           ).filter(el => !el.hang)
-          const gap =
-            (availableWidth - curRow.width) / (rowElementList.length - 1)
-          for (let e = 0; e < rowElementList.length - 1; e++) {
-            const el = rowElementList[e]
-            el.metrics.width += gap
+          const extraWidth = availableWidth - curRow.width
+          if (curRow.direction) {
+            const firstTextElement = rowElementList.find(
+              element => element.value !== ZERO
+            )
+            let kashidaWidth = 0
+            if (firstTextElement) {
+              ctx2d.font = draw.getFont(firstTextElement)
+              kashidaWidth =
+                textParticle.measureText(ctx2d, {
+                  ...firstTextElement,
+                  value: '\u0640'
+                }).width * scale
+            }
+            curRow.width += justifyDirectionalText(
+              rowElementList,
+              extraWidth,
+              kashidaWidth
+            )
+          } else {
+            const gap = extraWidth / (rowElementList.length - 1)
+            for (let e = 0; e < rowElementList.length - 1; e++) {
+              const el = rowElementList[e]
+              el.metrics.width += gap
+            }
+            curRow.width = availableWidth
           }
-          curRow.width = availableWidth
         }
       }
       // 重新计算坐标、页码、下一行首行元素环绕交叉
@@ -1055,6 +1106,41 @@ export class LayoutEngine {
       !element.controlId &&
       !element.controlComponent
     )
+  }
+
+  private _setRowDirection(row: IRow, defaultDirection: TextDirection): void {
+    const firstElement = row.elementList[0]
+    const directionElement =
+      firstElement?.value === ZERO ? row.elementList[1] : firstElement
+    const direction =
+      directionElement?.direction ?? defaultDirection ?? TextDirection.LTR
+    // canvas-editor-pdf: differs from upstream, which returns for every LTR
+    // row. In the editor a browser canvas reorders a Hebrew or Arabic word
+    // inside a left-to-right paragraph by itself when it fills a run of text,
+    // so an LTR row needs nothing more. jsPDF does not reorder, and the fork
+    // draws LTR text letter by letter, so such a word would come out reversed.
+    // An LTR row holding right-to-left text therefore gets row.direction LTR
+    // and goes down the bidi path, exactly like an AUTO row that resolves to
+    // LTR: Position places each element in visual order, drawRow gives it its
+    // bidi level, TextParticle draws it as directional runs (see record), and
+    // a justified row is stretched as a directional one (between words). The
+    // editor data does not change: elements keep no direction.
+    if (
+      direction === TextDirection.LTR &&
+      !row.elementList.some(element => RIGHT_TO_LEFT_REG.test(element.value))
+    ) {
+      return
+    }
+    // 重排时清除上一轮的显示用 Kashida，避免切回非两端对齐后残留
+    for (const element of row.elementList) element.justifyValue = undefined
+    const resolvedDirection =
+      direction === TextDirection.RTL
+        ? TextDirection.RTL
+        : (this.bidiResolver ??= new BidiResolver()).resolveDirection(
+            row.elementList.map(element => element.value).join(''),
+            direction
+          )
+    row.direction = resolvedDirection
   }
 
   // TAB 对齐 run 测量：TAB 之后到下一个 TAB/段落边界前的连续文本宽度，

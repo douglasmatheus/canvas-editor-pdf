@@ -11,10 +11,12 @@ export class SubscriptParticle {
     ctx2d: IRenderContext,
     element: IRowElement,
     x: number,
-    y: number
+    y: number,
+    direction?: CanvasDirection
   ) {
     ctx2d.save()
     ctx2d.font = element.style
+    if (direction) ctx2d.direction = direction
     if (element.color) {
       ctx2d.fillStyle = element.color
     }

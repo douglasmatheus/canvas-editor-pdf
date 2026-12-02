@@ -1,5 +1,38 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- Right-to-left and bidirectional text: `direction` on elements (`'ltr'`,
+  `'rtl'`, `'auto'`) and `options.defaultDirection` (ported from
+  canvas-editor 1.3.0 #451). A right-to-left row starts at the right margin
+  and each run is painted in visual order, with numbers kept left to right
+  and brackets mirrored. Tables, lists, line numbers and page numbers follow
+  the direction, and justified Arabic is stretched with kashida.
+  `RowFlex.START` / `RowFlex.END` align to the start or end of the row. The
+  font must have the glyphs (Arabic, Hebrew…).
+  - A Hebrew or Arabic word inside a left-to-right paragraph is drawn right to
+    left with no `direction` set, as the editor shows it (there the browser
+    reorders it by itself).
+  - Hebrew points and Arabic harakat are drawn over their letters.
+  - A justified directional line spreads its stretch between the words
+    (Arabic-script text excepted) instead of leaving it at the end of the run.
+  - Right-to-left text carries its original text (`ActualText`), which viewers
+    that read it copy instead of the drawn glyphs.
+- `imgRotation` on images: rotates the image, in degrees, about its centre;
+  the layout reserves the rotated bounding box (canvas-editor #1523).
+- A control's `underline` and `textDecoration` are applied to its value text,
+  e.g. a double underline (canvas-editor #1530).
+- The types follow canvas-editor 1.3.0 (`direction`, `defaultDirection`,
+  `imgRotation`, `RowFlex.START` / `END`, `control.textDecoration`,
+  `control.placeholder` as an element list).
+
+### Fixed
+- A wavy underline (`TextDecorationStyle.WAVY`) no longer makes `render()`
+  throw.
+- An empty control's placeholder is left out of the PDF. An image placeholder
+  used to leave a blank space of its size.
+
 ## 0.9.0 (2026-11-14)
 
 ### Added

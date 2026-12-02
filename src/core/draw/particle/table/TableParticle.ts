@@ -1,12 +1,15 @@
 import type { IRenderContext } from '../../../render/model/RenderContext'
 // import { /*ElementType,*/ IElement, TableBorder } from '@hufe921/canvas-editor'
+import { ZERO } from '../../../../dataset/constant/Common'
 import { TableBorder, TdBorder, TdSlash } from '../../../../dataset/enum/table/Table'
+import { TextDirection } from '../../../../dataset/enum/TextDirection'
 import { DeepRequired } from '../../../../interface/Common'
 import { IEditorOption } from '../../../../interface/Editor'
 import { ITableRowFragment } from '../../../../interface/Element'
 import { ITd } from '../../../../interface/table/Td'
 import { deepClone } from '../../../../utils'
 // import { RangeManager } from '../../../range/RangeManager'
+import { BidiResolver } from '../../../bidi/resolver/BidiResolver'
 import { DrawPdf } from '../../DrawPdf'
 import { ITr } from '../../../../interface/table/Tr'
 import { IRow, IRowElement } from '../../../../interface/Row'
@@ -622,6 +625,29 @@ export class TableParticle {
     return data
   }
 
+  public isRtl(element: IElement): boolean {
+    // 表格显式方向优先；兼容首单元格显式 RTL 驱动整表镜像的既有行为
+    let direction = element.direction
+    if (!direction) {
+      const firstValue = element.trList?.[0]?.tdList[0]?.value.find(
+        item => item.value !== ZERO
+      )
+      direction = firstValue?.direction ?? this.options.defaultDirection
+    }
+    if (direction !== TextDirection.AUTO) {
+      return direction === TextDirection.RTL
+    }
+    const text = element.trList
+      ?.flatMap(tr => tr.tdList)
+      .flatMap(td => td.value || [])
+      .map(item => item.value)
+      .join('')
+    return (
+      new BidiResolver().resolveDirection(text || '', direction) ===
+      TextDirection.RTL
+    )
+  }
+
   public computeRowColInfo(element: IElement) {
     const { colgroup, trList } = element
     if (!colgroup || !trList) return
@@ -720,6 +746,15 @@ export class TableParticle {
         // 一行中的最后td
         if (isLastRowTd && !isLastTd) {
           preX = 0
+        }
+      }
+    }
+    if (this.isRtl(element)) {
+      // 仅镜像物理坐标，逻辑列索引与数据顺序保持不变
+      const tableWidth = this.getTableWidth(element)
+      for (const tr of trList) {
+        for (const td of tr.tdList) {
+          td.x = tableWidth - td.x! - td.width!
         }
       }
     }

@@ -35,6 +35,7 @@ import { LocationPosition } from '../dataset/enum/Common'
 import { IRange } from './Range'
 import { IGraffitiData, IGraffitiOption } from './Graffiti'
 import { IFootnoteOption } from './Footnote'
+import { TextDirection } from '../dataset/enum/TextDirection'
 // import { IWhiteSpaceOption } from './WhiteSpace'
 // import { IMagnifierOption } from './Magnifier'
 // import { IAccessibilityOption } from './Accessibility'
@@ -58,6 +59,8 @@ export interface IEditorOption {
   defaultBasicRowMarginHeight?: number
   defaultRowMargin?: number
   defaultTabWidth?: number
+  // 默认正文方向。未显式设置 rtl/auto 时沿用原有 LTR 排版快路径
+  defaultDirection?: TextDirection
   width?: number
   height?: number
   scale?: number

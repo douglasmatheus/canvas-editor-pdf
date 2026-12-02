@@ -27,6 +27,10 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
-    include: ['tests/**/*.{test,spec}.ts']
+    include: ['tests/**/*.{test,spec}.ts'],
+    // Many tests load the TTF fonts into jsPDF, which is slow when the whole
+    // suite runs in parallel
+    testTimeout: 30_000,
+    hookTimeout: 30_000
   }
 })

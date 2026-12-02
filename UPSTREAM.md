@@ -32,15 +32,117 @@ ported.
 
 | | |
 |---|---|
-| Date | 2026-11-14 |
-| Reviewed through | `5a1810ed` — *fix(search): preserve regex semantics when ignoring case #1519* (`origin/main`) |
-| Upstream version | 1.2.0 (+ unreleased commits) |
+| Date | 2026-12-02 |
+| Reviewed through | `1f9f3e62` — *release: v1.3.0* (`origin/main`) |
+| Upstream version | 1.3.0 |
 
 ## Review log
 
 Newest first. The window in each heading is exhaustive — run
 `git -C <upstream> log --oneline <window>` to check every commit is accounted
 for below.
+
+### 2026-12-02 — reviewed `5a1810ed..origin/main` (10 commits)
+
+Upstream released **1.3.0**. `devDependencies` bumped to
+`@hufe921/canvas-editor@^1.3.0`; the consumer-boundary check passes with the
+new `RowFlex.START` / `RowFlex.END`.
+
+Every PDF the suite already wrote (109) is byte-identical after the sync
+(font objects ignored: jsPDF's subsets depend on test order). The new
+behaviour is covered by the tests named below, each confirmed to fail on the
+pre-sync code.
+
+**Ported**
+
+- `d927998f` — image rotation #1523. `utils/image.ts`, `imgRotation`, the
+  zip attribute, the `LayoutEngine` image metrics, the `Position` surround
+  rect and the `ImageParticle` rotation. Covered by
+  [tests/integration/image-rotation.test.ts](tests/integration/image-rotation.test.ts).
+  - *Adapted:* `PdfRenderer` tracks the canvas matrix while replaying and
+    draws a rotated image through `_drawRotatedImage`: jsPDF's
+    `context2d.drawImage` hands the angle to `addImage`, which turns the image
+    about its bottom-left corner.
+  - *Left out:* hit-testing (`isPointInRotatedRect`), `Previewer` /
+    `ImageCropper`, float-container CSS.
+- `860459c9` — bidi text #451. `dataset/enum/TextDirection.ts`,
+  [src/core/bidi/](src/core/bidi/) (`types`, `BidiResolver`, `BidiGeometry`,
+  `ArabicJustify`, `NativeTextShaper`), `RowFlex.START` / `END`, the
+  `direction` attributes, `defaultDirection`, the `RenderContext` /
+  `DisplayList` `direction`, and the `LayoutEngine`, `Position`
+  (`visualXList`, `bidiLevel`), `DrawPdf.drawRow`, `TextParticle`,
+  `TableParticle`, `ListParticle`, `LabelParticle`, `Subscript` /
+  `Superscript`, `AbstractRichText`, `LineNumber` and `PageNumber` hunks.
+  Covered by [tests/integration/bidi.test.ts](tests/integration/bidi.test.ts).
+  - *Adapted:* jsPDF's context2d has no `direction`, and `text()` runs every
+    string through its bidi engine taking the input as already visual. The
+    replayed `direction` is tracked in `PdfRenderer`, and `fillText` under it
+    goes through `_fillDirectionalText`, which passes the engine logical
+    input with that base direction for the call. Arabic shaping is jsPDF's
+    (presentation forms); measurement stays on the platform canvas
+    (`measureTextInContext` uses `_getMeasureCtx`). `_setDirectionState` sets
+    the font with `setFont` / `setCharSpace`, as `_render` does.
+  - *Left out:* `BidiCaret`, the DOM clipboard helpers in `utils/element.ts`,
+    `Cursor`, `Ruler`, `TableTool`, events, `CommandAdapt`, `RangeManager`,
+    the SVG scene, the `index.ts` export, the `Range` / `Position` /
+    `Listener` interface additions, `Position` hit-testing and the
+    `TableParticle` selection hunks.
+  - *Also added:* jsPDF has no mark positioning (it drew Hebrew points and
+    Arabic harakat beside their letters and broke Arabic joining around
+    them), so `PdfRenderer` draws text holding them in two passes —
+    [src/core/render/pdf/CombiningMark.ts](src/core/render/pdf/CombiningMark.ts),
+    a port of HarfBuzz's fallback mark positioning. Covered by
+    [tests/integration/combining-mark.test.ts](tests/integration/combining-mark.test.ts).
+    `PdfRenderer` also replays text without a direction as `ltr` (a canvas's
+    default) and wraps right-to-left text in an `ActualText` span, since
+    jsPDF writes it in visual order and presentation forms. Covered by
+    [tests/integration/actual-text.test.ts](tests/integration/actual-text.test.ts).
+  - *Also added:* right-to-left words in a left-to-right paragraph. The
+    editor needs nothing for them (a browser canvas reorders them when it
+    fills a run), but jsPDF does not reorder and the fork draws LTR text
+    letter by letter, so they came out reversed. Fork-only code, each spot
+    marked `canvas-editor-pdf:`:
+    - `LayoutEngine._setRowDirection` gives an LTR row holding right-to-left
+      text (`RIGHT_TO_LEFT_REG`, [src/utils/script.ts](src/utils/script.ts))
+      direction LTR, so it takes the bidi path of an AUTO row that resolves
+      to LTR; upstream returns for every LTR row.
+    - `LayoutEngine` measures an Arabic-script letter (`JOINING_SCRIPT_REG`)
+      of an LTR paragraph in context (`measureTextInContext`), as in a
+      directional paragraph; alone it is narrower than drawn.
+    - `TextParticle.record` treats every element with a `bidiLevel` as
+      directional (upstream: only `direction !== LTR`); `DrawPdf.drawRow`
+      clears `bidiLevel` outside bidi rows, as it now carries that meaning.
+    - `TextParticle._renderDirectional` ends a run at a space of a justified
+      row unless the text has a joining script: `justifyDirectionalText`
+      widens the spaces, and a run filled as one string piled that stretch up
+      at its end (upstream does the same, so justified RTL lines had it too).
+    The editor data does not change. Covered by the left-to-right-paragraph
+    and justified-row cases in
+    [tests/integration/bidi.test.ts](tests/integration/bidi.test.ts).
+- `11749a55` — image placeholder for controls #1528.
+  `getControlPlaceholderElementList` and its use in `formatElementList`; the
+  `IControl.placeholder` type. Covered by the placeholder cases in
+  [tests/integration/control.test.ts](tests/integration/control.test.ts).
+  - *Adapted:* `DrawPdf.filterAssistElement` now drops placeholder elements
+    (as upstream's print mode does with its default `filterEmptyControl`)
+    instead of blanking their value, which left an image placeholder's box on
+    the page. Its callers also discarded the filtered list; they now apply
+    it in place.
+  - *Left out:* the `Control` and `Position` hunks.
+- `a431eb00` — control underline kept on value update #1530. `underline`
+  moves to `IControlStyle`, `textDecoration` added, both in
+  `CONTROL_STYLE_ATTR`, so the control's text gets them. Covered by
+  [tests/integration/control.test.ts](tests/integration/control.test.ts).
+
+**Not ported**
+
+- `b87c9e1a` — context-based control rules #1529 (`ruleContext`). Controls.
+- `a286a908` — date handling and cascade evaluation. Controls.
+
+**Ignored** — no bearing on this library
+
+- `1f9f3e62` (release), `b3dda294`, `48dd8481` (dev-dependency bumps),
+  `479d7b1e` (upstream test).
 
 ### 2026-11-14 — reviewed `9c4cfae7..origin/main` (3 commits)
 
@@ -723,6 +825,11 @@ while drawing. `_drawPage` records into a `DisplayList` that is replayed
 afterwards, so a direct jsPDF call would run before the drawing it belongs
 to. Go through `ctx2d` (`setFont`, `setGState`, `setCharSpace`, `addImage`),
 adding a recorded operation to `IRenderContext` / `DisplayList` if needed.
+
+Where the fork deliberately differs from upstream, the code says so in a
+`// canvas-editor-pdf:` comment (`grep -rn "canvas-editor-pdf:" src`). Keep
+those lines when copying an upstream hunk over them, and log any new one in
+the review block.
 
 Do **not** re-derive an algorithm "the way it should work". A rewritten port
 of the nested-list numbering once shipped broken; faithful copies also stay

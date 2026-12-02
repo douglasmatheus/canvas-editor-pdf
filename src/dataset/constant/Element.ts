@@ -17,6 +17,7 @@ export const EDITOR_ELEMENT_STYLE_ATTR: Array<keyof IElement> = [
 
 export const EDITOR_ROW_ATTR: Array<keyof IElement> = [
   'rowFlex',
+  'direction',
   'rowMargin',
   'spacingBefore',
   'spacingAfter',
@@ -37,6 +38,7 @@ export const EDITOR_ELEMENT_COPY_ATTR: Array<keyof IElement> = [
   'underline',
   'strikeout',
   'rowFlex',
+  'direction',
   'url',
   'areaId',
   'hyperlinkId',
@@ -64,6 +66,7 @@ export const EDITOR_ELEMENT_ZIP_ATTR: Array<keyof IElement> = [
   'underline',
   'strikeout',
   'rowFlex',
+  'direction',
   'rowMargin',
   'spacingBefore',
   'spacingAfter',
@@ -97,6 +100,7 @@ export const EDITOR_ELEMENT_ZIP_ATTR: Array<keyof IElement> = [
   'imgDisplay',
   'imgFloatPosition',
   'imgCrop',
+  'imgRotation',
   'imgCaption',
   'textDecoration',
   'extension',
@@ -157,7 +161,9 @@ export const CONTROL_STYLE_ATTR: Array<keyof IControlStyle> = [
   'bold',
   'highlight',
   'italic',
-  'strikeout'
+  'underline',
+  'strikeout',
+  'textDecoration'
 ]
 
 export const EDITOR_ELEMENT_CONTEXT_ATTR: Array<keyof IElement> = [

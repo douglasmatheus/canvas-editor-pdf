@@ -13,6 +13,7 @@ import { MoveDirection } from '../dataset/enum/Observer'
 import { RowFlex } from '../dataset/enum/Row'
 import { IDrawOption } from './Draw'
 import { IElement } from './Element'
+import { ITextDecoration } from './Text'
 import { IPositionContext } from './Position'
 import { IRange } from './Range'
 import { IRow, IRowElement } from './Row'
@@ -73,12 +74,11 @@ export interface IControlRule {
 export interface IControlBasic {
   type: ControlType
   value: IElement[] | null
-  placeholder?: string
+  placeholder?: string | IElement[]
   conceptId?: string
   prefix?: string
   postfix?: string
   minWidth?: number
-  underline?: boolean
   border?: boolean
   extension?: unknown
   indentation?: ControlIndentation
@@ -93,7 +93,9 @@ export interface IControlStyle {
   bold?: boolean
   highlight?: string
   italic?: boolean
+  underline?: boolean
   strikeout?: boolean
+  textDecoration?: ITextDecoration
 }
 
 export type IControl = IControlBasic &
