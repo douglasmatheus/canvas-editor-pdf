@@ -49,6 +49,31 @@ describe('unregistered font warning', () => {
     expect(messages.some(m => m.includes('"KaiTi"'))).toBe(true)
   })
 
+  it('reads the content of footnotes and text boxes', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const main: IElement[] = [
+      { value: ZERO },
+      { value: 'a' },
+      {
+        type: ElementType.FOOTNOTE,
+        value: '',
+        valueList: [{ value: 'b', font: 'SimSun' }]
+      },
+      {
+        type: ElementType.TEXT_BOX,
+        value: '',
+        width: 200,
+        height: 100,
+        valueList: [{ value: 'c', font: 'KaiTi' }]
+      }
+    ]
+    new DrawPdf({ defaultFont: 'helvetica' }, { main }).render()
+    const messages = fontWarnings(warn)
+    expect(messages).toHaveLength(2)
+    expect(messages.some(m => m.includes('"SimSun"'))).toBe(true)
+    expect(messages.some(m => m.includes('"KaiTi"'))).toBe(true)
+  })
+
   it('warns about a default font that was never loaded', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     new DrawPdf({}, { main: [{ value: ZERO }, { value: 'x' }] }).render()

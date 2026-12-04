@@ -12,6 +12,10 @@
   shows the text behind). Content that does not fit is cut off at the box's
   edge.
 
+### Fixed
+- The warning about fonts not registered with jsPDF also covers text in
+  footnotes and text boxes.
+
 ## 0.10.0 (2026-12-02)
 
 ### Added

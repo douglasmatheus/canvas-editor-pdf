@@ -2078,6 +2078,11 @@ export class DrawPdf {
             }
           }
         }
+        // canvas-editor-pdf: footnotes and text boxes keep their content in
+        // valueList (upstream's export predates both)
+        if (element.valueList) {
+          collect(element.valueList)
+        }
       }
     }
     collect(this.header.getElementList())

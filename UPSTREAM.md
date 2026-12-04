@@ -438,8 +438,9 @@ Taken from it already, since they fix jsPDF behaviour this fork hits too
   Covered by [tests/integration/rect-path.test.ts](tests/integration/rect-path.test.ts).
 - `CommandAdapt._warnUnregisteredPdfFonts` → `DrawPdf._warnUnregisteredPdfFonts`,
   called from `render()`. *Adapted:* `defaultFont` is checked rather than
-  assumed registered (fonts are opt-in here), and each family warns once per
-  instance. Covered by [tests/integration/font-warning.test.ts](tests/integration/font-warning.test.ts).
+  assumed registered (fonts are opt-in here), each family warns once per
+  instance, and the content of footnotes and text boxes (`valueList`) is
+  read too. Covered by [tests/integration/font-warning.test.ts](tests/integration/font-warning.test.ts).
 
 Not taken: pattern tiling (the watermark is drawn natively here), re-encoding
 every image to PNG (needs DOM, inflates JPEGs), `CaptureBackend` / offscreen
