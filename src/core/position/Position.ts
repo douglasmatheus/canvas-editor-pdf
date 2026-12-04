@@ -541,6 +541,14 @@ export class Position {
             zone
           })
         }
+        // 文本框锚点不占版面，沿用上一位置信息
+        if (element.type === ElementType.TEXT_BOX) {
+          const prePosition = positionList[positionList.length - 1]
+          if (prePosition) {
+            positionItem.metrics = prePosition.metrics
+            positionItem.coordinate = prePosition.coordinate
+          }
+        }
         // 表格跨页片段：首个非续排片段位置入主列表（保持与元素列表一一对应），
         // 所有片段入侧边列表；元素索引始终递增
         const tableFragment = curRow.tableFragment

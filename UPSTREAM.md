@@ -32,15 +32,59 @@ ported.
 
 | | |
 |---|---|
-| Date | 2026-12-02 |
-| Reviewed through | `1f9f3e62` — *release: v1.3.0* (`origin/main`) |
-| Upstream version | 1.3.0 |
+| Date | 2026-12-04 |
+| Reviewed through | `6b9fe43b` — *feat: support text box #888* (`origin/main`) |
+| Upstream version | 1.3.0 (plus one unreleased commit) |
 
 ## Review log
 
 Newest first. The window in each heading is exhaustive — run
 `git -C <upstream> log --oneline <window>` to check every commit is accounted
 for below.
+
+### 2026-12-04 — reviewed `1f9f3e62..origin/main` (1 commit)
+
+No release; npm still has 1.3.0, so `devDependencies` stays at `^1.3.0`. The
+local `ElementType` gains `TEXT_BOX` ahead of it: 1.3.0's enum is still
+assignable to the larger copy (the consumer-boundary check passes), and the
+copy matches again once the release lands.
+
+Every PDF the suite already wrote is unchanged: 99 byte-identical
+(`/CreationDate` and `/ID` stripped), and the 48 from tests that load the TTF
+fonts — whose font objects differ between two runs of the same code — pixel
+for pixel when rasterized. Covered by
+[tests/integration/text-box.test.ts](tests/integration/text-box.test.ts); 8 of
+its 9 cases fail on the pre-sync code (the hidden case passes there anyway).
+
+**Ported**
+
+- `6b9fe43b` — text box #888. `ElementType.TEXT_BOX`, `ITextBoxAttr` /
+  `ITextBoxElement`, `interface/TextBox.ts`, `dataset/constant/TextBox.ts`,
+  `textBox` in the zip attributes, the `formatElementList` /
+  `zipElementList` / `getTextFromElementList` branches, `clamp` in
+  `utils/index.ts` (nothing calls it here; kept for diffability), the
+  `LayoutEngine` anchor hunk, the `Position` hunk that gives the anchor the
+  position of the element before it, and in `DrawPdf`: `getTextBox`, the
+  `drawRow` branch, `textBox.compute()` after `area.compute()` and
+  `textBox.render` after the floating images in `_drawPage`.
+  [src/core/draw/interactive/TextBox.ts](src/core/draw/interactive/TextBox.ts)
+  is the layout and painting half of upstream's file.
+  - *Adapted:* `compute()` is called without `isIncremental` (no incremental
+    layout here); `_isHide` drops the trace check; `render` opens no SVG
+    group and passes `drawRow` no `keyContext` / `isDrawRange`, as `Footnote`
+    does. `_getDeviceRect` is kept: with `getPagePixelRatio()` at 1 it rounds
+    the box to whole editor pixels.
+  - *Left out:* `TextBoxTool` (move/resize handles, a DOM overlay) and its
+    CSS; the editing half of `TextBox` (`insertTextBox`, `setTextBoxValue`,
+    `getTextBoxValue`, `setTextBoxProperties`, `locationTextBox`,
+    `deleteTextBox`, `exitTextBox`, `moveAnchor`, `getPositionByXY` and the
+    position-context getters) and every caller of it: `Command` /
+    `CommandAdapt`, `ContextMenu`, the event handlers, the `isTextBox` /
+    `isTextBoxObject` branches of `getContextInnerWidth`, `getRowList`,
+    `getElementList`, `getMainElementList` and `Position`, the
+    `ICurrentPosition` / `IPositionContext` fields, the `Footnote` and
+    `IncrementalRowComputer` guards, the catalog and word-count workers, the
+    docs and `main.ts`.
 
 ### 2026-12-02 — reviewed `5a1810ed..origin/main` (10 commits)
 

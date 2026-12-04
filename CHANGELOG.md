@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- Text boxes: `textBox` elements (ported from canvas-editor #888, landed after
+  1.3.0). The element takes no room in the body; its `valueList` is laid out
+  in a `width` × `height` box drawn over the body text, at `textBox.x` /
+  `textBox.y` (editor pixels from the top-left of its page; where the element
+  sits when unset). `textBox` also takes `padding`, `borderColor`,
+  `borderWidth` and `backgroundColor` (default `#F5F8FF`; `'transparent'`
+  shows the text behind). Content that does not fit is cut off at the box's
+  edge.
+
 ## 0.10.0 (2026-12-02)
 
 ### Added

@@ -69,6 +69,7 @@ import { ITd } from '../../interface/table/Td'
 import { mergeOption } from '../../utils/option'
 import { Area } from './interactive/Area'
 import { Footnote } from './interactive/Footnote'
+import { TextBox } from './interactive/TextBox'
 import { Graffiti } from './graffiti/Graffiti'
 import { Badge } from './frame/Badge'
 import { platform } from '../../platform/current'
@@ -160,6 +161,7 @@ export class DrawPdf {
   private imageObserver: ImageObserver
   private graffiti: Graffiti
   private footnote: Footnote
+  private textBox: TextBox
 
   private LETTER_REG: RegExp
   private WORD_LIKE_REG: RegExp
@@ -285,6 +287,7 @@ export class DrawPdf {
     this.layoutEngine = new LayoutEngine(this)
     this.backend = new PdfBackend(this)
     this.footnote = new Footnote(this)
+    this.textBox = new TextBox(this)
 
     this.imageObserver = new ImageObserver()
 
@@ -474,6 +477,10 @@ export class DrawPdf {
 
   public getFootnote(): Footnote {
     return this.footnote
+  }
+
+  public getTextBox(): TextBox {
+    return this.textBox
   }
 
   public getBadge(): Badge {
@@ -1355,6 +1362,9 @@ export class DrawPdf {
         } else if (element.type === ElementType.LATEX) {
           this.textParticle.complete()
           this.laTexParticle.render(ctx2d, element, x, y + offsetY)
+        } else if (element.type === ElementType.TEXT_BOX) {
+          // 文本框在前景层单独绘制
+          this.textParticle.complete()
         } else if (element.type === ElementType.TABLE) {
           // if (isCrossRowCol) {
           //   rangeRecord.x = x
@@ -1888,6 +1898,8 @@ export class DrawPdf {
       pageNo,
       imgDisplays: [ImageDisplay.FLOAT_TOP, ImageDisplay.SURROUND]
     })
+    // 渲染文本框
+    this.textBox.render(ctx2d, pageNo)
     // // 搜索匹配绘制
     // if (this.search.getSearchKeyword()) {
     //   this.search.render(ctx, pageNo)
@@ -2024,6 +2036,8 @@ export class DrawPdf {
       this.position.computePositionList()
       // 区域信息
       this.area.compute()
+      // 文本框信息
+      this.textBox.compute()
       // 涂鸦信息
       if (this.isGraffitiMode()) {
         this.graffiti.compute()
