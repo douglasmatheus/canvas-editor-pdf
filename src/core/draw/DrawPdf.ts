@@ -46,6 +46,7 @@ import { RadioParticle } from './particle/RadioParticle'
 import { DeepRequired, IPadding } from '../../interface/Common'
 import { ControlComponent } from '../../dataset/enum/Control'
 import { formatElementList } from '../../utils/element'
+import { getTableTopOffset } from '../../utils/table'
 import { DateParticle } from './particle/date/DateParticle'
 import { IMargin } from '../../interface/Margin'
 import { BlockParticle } from './particle/block/BlockParticle'
@@ -1327,14 +1328,19 @@ export class DrawPdf {
       for (let j = 0; j < curRow.elementList.length; j++) {
         const element = curRow.elementList[j]
         const metrics = element.metrics
-        // 当前元素位置信息（表格跨页片段行优先使用片段位置）
+        // 当前元素位置信息（表格跨页片段行的表格元素优先使用片段位置；
+        // 非独占行表格片段行携带的同行文字仍取主位置列表）
+        const elementPosition =
+          curRow.fragmentPosition && element.type === ElementType.TABLE
+            ? curRow.fragmentPosition
+            : positionList[curRow.startIndex + j]
         const {
           ascent: offsetY,
           bidiLevel,
           coordinate: {
             leftTop: [x, y]
           }
-        } = curRow.fragmentPosition || positionList[curRow.startIndex + j]
+        } = elementPosition
         // canvas-editor-pdf: differs from upstream, which only sets it. The
         // level also marks an element of a bidi row for TextParticle.record
         // (see LayoutEngine._setRowDirection), so clear one left by an
@@ -1366,6 +1372,8 @@ export class DrawPdf {
           // 文本框在前景层单独绘制
           this.textParticle.complete()
         } else if (element.type === ElementType.TABLE) {
+          // 表格可视顶部：独占行表格贴行顶，非独占行表格按行内盒子垂直对齐定位
+          const tableTop = y + getTableTopOffset(element, elementPosition)
           // if (isCrossRowCol) {
           //   rangeRecord.x = x
           //   rangeRecord.y = y
@@ -1375,7 +1383,7 @@ export class DrawPdf {
             ctx2d,
             element,
             x,
-            y,
+            tableTop,
             curRow.tableFragment
           )
         } else if (element.type === ElementType.HYPERLINK) {

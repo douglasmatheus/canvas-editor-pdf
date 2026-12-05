@@ -11,6 +11,15 @@
   `borderWidth` and `backgroundColor` (default `#F5F8FF`; `'transparent'`
   shows the text behind). Content that does not fit is cut off at the box's
   edge.
+- Tables in line with text: `tableDisplay: 'block'` on a table element
+  (ported from canvas-editor #1163, landed after 1.3.0). The table sits on
+  the row of the text around it instead of a row of its own, moves to the next
+  row when it does not fit, and is shrunk to the row's width unless
+  `table.overflow` is set. `verticalAlign` on the table (`'top'`, the default,
+  `'middle'` or `'bottom'`) places it against the row's text. Split across
+  pages, the text before it stays with the first part and the text after it
+  goes with the last. The default, `'inline'`, keeps the table on a row of its
+  own.
 
 ### Fixed
 - The warning about fonts not registered with jsPDF also covers text in

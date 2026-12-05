@@ -32,15 +32,51 @@ ported.
 
 | | |
 |---|---|
-| Date | 2026-12-04 |
-| Reviewed through | `6b9fe43b` — *feat: support text box #888* (`origin/main`) |
-| Upstream version | 1.3.0 (plus one unreleased commit) |
+| Date | 2026-12-05 |
+| Reviewed through | `d72ba967` — *chore(deps-dev): bump the dev-dependencies group with 4 updates #1534* (`origin/main`) |
+| Upstream version | 1.3.0 (plus three unreleased commits) |
 
 ## Review log
 
 Newest first. The window in each heading is exhaustive — run
 `git -C <upstream> log --oneline <window>` to check every commit is accounted
 for below.
+
+### 2026-12-05 — reviewed `6b9fe43b..origin/main` (2 commits)
+
+No release; npm still has 1.3.0, so `devDependencies` stays at `^1.3.0`. The
+new `TableDisplay` enum and the optional `tableDisplay` / `verticalAlign`
+table attributes leave 1.3.0's element type assignable (the consumer-boundary
+check passes).
+
+Every PDF the suite already wrote is unchanged: 114 byte-identical
+(`/CreationDate` and `/ID` stripped), and the 43 from tests that load the TTF
+fonts pixel for pixel when rasterized. Covered by
+[tests/integration/table-display.test.ts](tests/integration/table-display.test.ts);
+4 of its 6 cases fail on the pre-sync code (the default-display and the
+shrink cases pass there anyway).
+
+**Ported**
+
+- `5ca1dd43` — `tableDisplay` option for tables #1163. `TableDisplay`,
+  `tableDisplay` / `verticalAlign` on `ITableAttr` and in the zip attributes,
+  `getIsEmbedTable` and the `getIsBlockElement` guard in `utils/element.ts`,
+  `getTableTopOffset` / `getTableVisualLeftTop` in `utils/table.ts`, the
+  `tableElement` payload fields in `interface/Position.ts`, every
+  `LayoutEngine`, `Position` and `TablePaging` hunk, and in
+  `DrawPdf.drawRow` the element position (fragment position for the table
+  element only) and the table's visual top.
+  - *Left out:* `IInsertTableOption`, `insertTable` options and
+    `changeTableDisplay` (`TableOperate`, `Command`, `CommandAdapt`), the
+    context menu, i18n, icons and CSS, the keydown and `mouseup` handlers,
+    `TableTool`, the `index.ts` export, the docs, and the `drawRow` hunks for
+    the cross-cell selection (`rangeRecord`, `tableRangePosition`,
+    `drawRange`, `rangePositionList`), the SVG fragment key and the
+    `tableIdentity` fallback, none of which the fork has.
+
+**Ignored** — no bearing on this library
+
+- `d72ba967` (dev-dependency bumps).
 
 ### 2026-12-04 — reviewed `1f9f3e62..origin/main` (1 commit)
 

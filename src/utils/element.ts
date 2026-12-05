@@ -60,7 +60,11 @@ import { IElement } from '../interface/Element'
 import { ElementType } from '../dataset/enum/Element'
 import { RowFlex } from '../dataset/enum/Row'
 import { EditorMode } from '../dataset/enum/Editor'
-import { TableBorder, TdBorder } from '../dataset/enum/table/Table'
+import {
+  TableBorder,
+  TableDisplay,
+  TdBorder
+} from '../dataset/enum/table/Table'
 // import { mergeOption } from './option'
 
 export function unzipElementList(elementList: IElement[]): IElement[] {
@@ -1745,9 +1749,19 @@ export function getSlimCloneElementList(elementList: IElement[]) {
   ])
 }
 
+// 非独占行表格：作为行内盒子参与排版，可与文字同行
+export function getIsEmbedTable(element?: IElement) {
+  return (
+    element?.type === ElementType.TABLE &&
+    element.tableDisplay === TableDisplay.BLOCK
+  )
+}
+
 export function getIsBlockElement(element?: IElement) {
   return (
     !!element?.type &&
+    // 非独占行表格参与行内排版，不作为块元素
+    !getIsEmbedTable(element) &&
     (BLOCK_ELEMENT_TYPE.includes(element.type) ||
       element.imgDisplay === ImageDisplay.INLINE)
   )

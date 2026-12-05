@@ -113,7 +113,9 @@ export const EDITOR_ELEMENT_ZIP_ATTR: Array<keyof IElement> = [
   'lineWidth',
   'paperDirection',
   'footnoteId',
-  'textBox'
+  'textBox',
+  'tableDisplay',
+  'verticalAlign'
 ]
 
 export const TABLE_TD_ZIP_ATTR: Array<keyof ITd> = [
