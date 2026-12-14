@@ -218,6 +218,55 @@ filesystem path.
 
 ---
 
+## Custom shapes
+
+The built-in shape types (`ShapeType`: lines, rectangles, ellipses, arrows,
+flowchart symbols, stars, callouts…) render with no setup. A custom type is
+different: you register it in the editor with `editor.register.shapeList()`,
+and the document only stores its `type` and `properties`. The outline itself
+is a function in your app, so the exporter needs the same definition:
+
+```js
+// shapes.js — imported by the editor page and by whatever exports the PDF
+export const customShapes = [
+  {
+    type: 'cutCorner',
+    name: 'Cut-corner rectangle',
+    draw(ctx, { x, y, width, height, properties }) {
+      const cut = Number(properties.cut) || 12
+      ctx.moveTo(x + cut, y)
+      ctx.lineTo(x + width, y)
+      ctx.lineTo(x + width, y + height)
+      ctx.lineTo(x, y + height)
+      ctx.lineTo(x, y + cut)
+      ctx.closePath()
+    }
+  }
+]
+```
+
+```js
+editor.register.shapeList(customShapes)   // in the editor
+
+const instance = new DrawPdf(options, data)
+instance.register.shapeList(customShapes) // before render()
+instance.render()
+```
+
+`draw` only describes the outline, with `moveTo`, `lineTo`, `bezierCurveTo`,
+`quadraticCurveTo`, `arc`, `rect` and `closePath`; the library fills, strokes,
+rotates and flips it and lays out its text. So the same function works in the
+browser and in Node (as long as it doesn't touch the DOM), and the shape comes
+out as vector paths in the PDF. On a server, import the same `shapes.js` the
+editor uses.
+
+A shape whose type is neither built in nor registered is drawn as a
+rectangle, and `render()` logs a `console.warn` naming the type, once per
+type. Built-in types can't be replaced. In TypeScript, the definition's type is
+`ICustomShape`, exported by both entry points.
+
+---
+
 ## What doesn't render: video and iframe blocks
 
 canvas-editor's `block` elements — `video` and `iframe` embeds — come out of

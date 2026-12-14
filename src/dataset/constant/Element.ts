@@ -114,6 +114,8 @@ export const EDITOR_ELEMENT_ZIP_ATTR: Array<keyof IElement> = [
   'paperDirection',
   'footnoteId',
   'textBox',
+  'shape',
+  'shapeDisplay',
   'tableDisplay',
   'verticalAlign'
 ]

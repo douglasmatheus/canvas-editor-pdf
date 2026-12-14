@@ -3,23 +3,41 @@
 ## Unreleased
 
 ### Added
-- Text boxes: `textBox` elements (ported from canvas-editor #888, landed after
-  1.3.0). The element takes no room in the body; its `valueList` is laid out
-  in a `width` × `height` box drawn over the body text, at `textBox.x` /
-  `textBox.y` (editor pixels from the top-left of its page; where the element
-  sits when unset). `textBox` also takes `padding`, `borderColor`,
-  `borderWidth` and `backgroundColor` (default `#F5F8FF`; `'transparent'`
-  shows the text behind). Content that does not fit is cut off at the box's
-  edge.
+- Text boxes: `textBox` elements (canvas-editor 1.4.0 #888). The element
+  takes no room in the body; its `valueList` is laid out in a `width` ×
+  `height` box drawn over the body text, at `textBox.x` / `textBox.y` (editor
+  pixels from the top-left of its page; where the element sits when unset).
+  `textBox` also takes `padding`, `borderColor`, `borderWidth` and
+  `backgroundColor` (default `#F5F8FF`; `'transparent'` shows the text
+  behind). Content that does not fit is cut off at the box's edge.
 - Tables in line with text: `tableDisplay: 'block'` on a table element
-  (ported from canvas-editor #1163, landed after 1.3.0). The table sits on
-  the row of the text around it instead of a row of its own, moves to the next
-  row when it does not fit, and is shrunk to the row's width unless
-  `table.overflow` is set. `verticalAlign` on the table (`'top'`, the default,
-  `'middle'` or `'bottom'`) places it against the row's text. Split across
-  pages, the text before it stays with the first part and the text after it
-  goes with the last. The default, `'inline'`, keeps the table on a row of its
-  own.
+  (canvas-editor 1.4.0 #1163). The table sits on the row of the text around
+  it instead of a row of its own, moves to the next row when it does not fit,
+  and is shrunk to the row's width unless `table.overflow` is set.
+  `verticalAlign` on the table (`'top'`, the default, `'middle'` or
+  `'bottom'`) places it against the row's text. Split across pages, the text
+  before it stays with the first part and the text after it goes with the
+  last. The default, `'inline'`, keeps the table on a row of its own.
+- Shapes: `shape` elements (canvas-editor 1.4.0 #1535). `shape.type` is one of
+  the built-in shapes (`ShapeType`: lines and arrows, rectangles, ellipses,
+  polygons, stars, flowchart symbols, callouts…), drawn `width` × `height`
+  with `fillColor`, `strokeColor`, `strokeWidth`, `dashArray`, `opacity` /
+  `fillOpacity` / `strokeOpacity`, `rotation` (degrees) and `flipHorizontal` /
+  `flipVertical`. `shape.text` (or the element's `valueList`) is centred
+  inside, in `textColor` / `fontSize`. By default the shape floats over the
+  text at `shape.x` / `shape.y` (editor pixels from the top-left of its page;
+  where the element sits when unset). `shapeDisplay: 'float-bottom'` puts it
+  under the text, `'block'` makes it flow with the text like an inline image,
+  and `'inline'` gives it a row of its own.
+- Custom shapes: `instance.register.shapeList([...])`, as
+  `editor.register.shapeList` in the editor. A custom shape's outline is a
+  function in your app, not part of the document, so register the same
+  definitions before `render()` (see README, *Custom shapes*); it works in
+  Node too. A shape type that is neither built in nor registered is drawn as a
+  rectangle, and `render()` warns once per type. `ICustomShape`,
+  `IShapePathContext` and `IShapePathPayload` are exported.
+- The types follow canvas-editor 1.4.0 (`ElementType.SHAPE`, `shape`,
+  `shapeDisplay`).
 
 ### Fixed
 - The warning about fonts not registered with jsPDF also covers text in

@@ -180,11 +180,15 @@ Drawing goes through the render layer mirrored from upstream ([src/core/render/]
 
 > Historical note: pre-v0.4.0 (when this repo was still on Vite 2), `import.meta` was statically stubbed away in lib mode. The original workaround used a `generateBundle` hook to re-inject a `__moduleUrl__` constant after Vite's rewrite. The Vite 5 upgrade removed the need for that plugin — see git history if you're chasing a regression.
 
-### Most of `src/core/` is dead-weight scaffolding
+### What is left of the editor's `src/core/`
 
-The folders `actuator/`, `cursor/`, `event/`, `history/`, `i18n/`, `listener/`, `observer/`, `override/`, `plugin/`, `range/`, `register/`, `shortcut/`, `worker/`, `zone/` mirror the canvas-editor layout but are mostly **not used** by `DrawPdf`. They exist so the diff against upstream stays readable when porting fixes. Don't expect them to do anything — wire-up lives in `DrawPdf` constructor.
+The editor-only folders of canvas-editor's `src/editor/core/` (`actuator/`, `cursor/`, `event/`, `history/`, `listener/`, `override/`, `plugin/`, `range/`, `shortcut/`, `worker/`, `zone/`, and the old `src/editor/` copy) are gone. Besides `draw/`, `layout/`, `position/`, `render/` and `bidi/`, three small ones remain, at upstream's paths so ports still diff cleanly:
 
-[src/editor/](src/editor/) is similarly vestigial — only `editor/core/draw/control/Control.ts` survives.
+- [i18n/](src/core/i18n/) — instantiated by `DrawPdf`.
+- [observer/](src/core/observer/) — `ImageObserver`.
+- [register/](src/core/register/) — upstream's `Register` with **`shapeList` only**, exposed as `DrawPdf.register` like upstream's `editor.register`. A custom shape's outline is a function the app registers at runtime, never part of the document, so the consumer must register the same definitions here before `render()`; a shape type that is neither built in nor registered is drawn as a rectangle and `render()` warns once per type (`_warnUnregisteredShapeTypes`). The other members (`contextMenuList`, `shortcutList`, `langMap`) plug into editor UI and were not copied.
+
+Wire-up lives in the `DrawPdf` constructor.
 
 ### Types and enums are duplicated from canvas-editor
 

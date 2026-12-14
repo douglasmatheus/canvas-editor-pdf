@@ -9,3 +9,8 @@ export {
 
 export type { IEditorData, IEditorOption }
 export type { FontSource, PdfOptions } from './core/draw/DrawPdf'
+export type {
+  ICustomShape,
+  IShapePathContext,
+  IShapePathPayload
+} from './interface/Shape'

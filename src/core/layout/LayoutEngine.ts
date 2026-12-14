@@ -17,7 +17,8 @@ import {
   deleteSurroundElementList,
   getFirstLineIndentElement,
   getIsBlockElement,
-  getIsEmbedTable
+  getIsEmbedTable,
+  getIsShapeInFlow
 } from '../../utils/element'
 import { getRotatedRectSize } from '../../utils/image'
 import { shrinkColgroupToWidth } from '../../utils/table'
@@ -212,15 +213,28 @@ export class LayoutEngine {
         metrics.height = preElement?.metrics.height || defaultSize * scale
         metrics.boundingBoxAscent = preElement?.metrics.boundingBoxAscent || 0
         metrics.boundingBoxDescent = preElement?.metrics.boundingBoxDescent || 0
-      } else if (element.type === ElementType.TEXT_BOX) {
-        // 文本框锚点不占版面，内容由文本框管理器独立排版
+      } else if (
+        element.type === ElementType.TEXT_BOX ||
+        (element.type === ElementType.SHAPE && !getIsShapeInFlow(element))
+      ) {
+        // 浮动对象锚点不占版面，内容由各自管理器独立绘制
         if (isMainElementList) {
-          draw.getTextBox().computeAnchor(element)
+          if (element.type === ElementType.TEXT_BOX) {
+            draw.getTextBox().computeAnchor(element)
+          } else {
+            draw.getShape().computeAnchor(element)
+          }
         }
       } else if (
         element.type === ElementType.IMAGE ||
-        element.type === ElementType.LATEX
+        element.type === ElementType.LATEX ||
+        // 行内形状随文字排版，占位策略同图片
+        getIsShapeInFlow(element)
       ) {
+        // 行内形状同样注册布局（粘贴/恢复的行内形状无插入注册时机）
+        if (isMainElementList && element.type === ElementType.SHAPE) {
+          draw.getShape().computeAnchor(element)
+        }
         // 浮动图片无需计算数据
         if (
           element.imgDisplay === ImageDisplay.SURROUND ||
@@ -234,7 +248,11 @@ export class LayoutEngine {
           const originalWidth = element.width! * scale
           const originalHeight = element.height! * scale
           const rotation =
-            element.type === ElementType.IMAGE ? element.imgRotation || 0 : 0
+            element.type === ElementType.IMAGE
+              ? element.imgRotation || 0
+              : element.type === ElementType.SHAPE
+                ? element.shape?.rotation || 0
+                : 0
           const { width: elementWidth, height: elementHeight } =
             getRotatedRectSize(originalWidth, originalHeight, rotation)
           // 旋转图片按外接框占位，超出可用宽度时等比缩小原图
@@ -525,7 +543,10 @@ export class LayoutEngine {
         !element.hide &&
         ((element.imgDisplay !== ImageDisplay.INLINE &&
           element.type === ElementType.IMAGE) ||
-          element.type === ElementType.LATEX)
+          element.type === ElementType.LATEX ||
+          // 嵌入型形状占位策略同普通行内图片，上下型独占行同 INLINE 图片
+          (getIsShapeInFlow(element) &&
+            element.shapeDisplay !== ImageDisplay.INLINE))
           ? metrics.height + rowMargin
           : metrics.boundingBoxAscent + rowMargin
       const height =
@@ -656,6 +677,8 @@ export class LayoutEngine {
         preElement?.type === ElementType.PAGE_BREAK ||
         preElement?.imgDisplay === ImageDisplay.INLINE ||
         element.imgDisplay === ImageDisplay.INLINE ||
+        preElement?.shapeDisplay === ImageDisplay.INLINE ||
+        element.shapeDisplay === ImageDisplay.INLINE ||
         preElement?.listId !== element.listId ||
         (preElement?.areaId !== element.areaId && !element.area?.hide) ||
         (element.control?.flexDirection === FlexDirection.COLUMN &&

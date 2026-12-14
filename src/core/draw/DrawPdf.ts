@@ -45,7 +45,7 @@ import { CheckboxParticle } from './particle/CheckboxParticle'
 import { RadioParticle } from './particle/RadioParticle'
 import { DeepRequired, IPadding } from '../../interface/Common'
 import { ControlComponent } from '../../dataset/enum/Control'
-import { formatElementList } from '../../utils/element'
+import { formatElementList, getIsShapeInFlow } from '../../utils/element'
 import { getTableTopOffset } from '../../utils/table'
 import { DateParticle } from './particle/date/DateParticle'
 import { IMargin } from '../../interface/Margin'
@@ -71,6 +71,8 @@ import { mergeOption } from '../../utils/option'
 import { Area } from './interactive/Area'
 import { Footnote } from './interactive/Footnote'
 import { TextBox } from './interactive/TextBox'
+import { ShapeParticle } from './particle/shape/ShapeParticle'
+import { Register } from '../register/Register'
 import { Graffiti } from './graffiti/Graffiti'
 import { Badge } from './frame/Badge'
 import { platform } from '../../platform/current'
@@ -124,6 +126,7 @@ export class DrawPdf {
   }> = []
   private fontSource: FontSource = 'cdn'
   private warnedFontFamilySet = new Set<string>()
+  private warnedShapeTypeSet = new Set<string>()
 
   private i18n: I18n
   private margin: Margin
@@ -163,6 +166,7 @@ export class DrawPdf {
   private graffiti: Graffiti
   private footnote: Footnote
   private textBox: TextBox
+  private shape: ShapeParticle
 
   private LETTER_REG: RegExp
   private WORD_LIKE_REG: RegExp
@@ -175,6 +179,8 @@ export class DrawPdf {
   private backend: IRenderBackend
 
   public defaultFontsLoadedPromise: Promise<boolean>
+  // As upstream's editor.register: custom shapes (register.shapeList)
+  public register: Register
 
   constructor(
     // canvas-editor's IEditorOption is a separate copy — and, when consumed
@@ -289,6 +295,8 @@ export class DrawPdf {
     this.backend = new PdfBackend(this)
     this.footnote = new Footnote(this)
     this.textBox = new TextBox(this)
+    this.shape = new ShapeParticle(this)
+    this.register = new Register({ shape: this.shape })
 
     this.imageObserver = new ImageObserver()
 
@@ -482,6 +490,10 @@ export class DrawPdf {
 
   public getTextBox(): TextBox {
     return this.textBox
+  }
+
+  public getShape(): ShapeParticle {
+    return this.shape
   }
 
   public getBadge(): Badge {
@@ -1368,6 +1380,12 @@ export class DrawPdf {
         } else if (element.type === ElementType.LATEX) {
           this.textParticle.complete()
           this.laTexParticle.render(ctx2d, element, x, y + offsetY)
+        } else if (element.type === ElementType.SHAPE) {
+          this.textParticle.complete()
+          // 行内形状随文字绘制，浮动形状在浮动层单独绘制
+          if (getIsShapeInFlow(element)) {
+            this.shape.renderInline(ctx2d, element, x, y + offsetY)
+          }
         } else if (element.type === ElementType.TEXT_BOX) {
           // 文本框在前景层单独绘制
           this.textParticle.complete()
@@ -1872,6 +1890,7 @@ export class DrawPdf {
       pageNo,
       imgDisplays: [ImageDisplay.FLOAT_BOTTOM]
     })
+    this.shape.render(ctx2d, pageNo, [ImageDisplay.FLOAT_BOTTOM])
     // 控件高亮
     // this.control.renderHighlightList(ctx2d, pageNo)
     // 渲染元素
@@ -1906,8 +1925,9 @@ export class DrawPdf {
       pageNo,
       imgDisplays: [ImageDisplay.FLOAT_TOP, ImageDisplay.SURROUND]
     })
-    // 渲染文本框
+    // 渲染文本框和形状
     this.textBox.render(ctx2d, pageNo)
+    this.shape.render(ctx2d, pageNo, [ImageDisplay.FLOAT_TOP])
     // // 搜索匹配绘制
     // if (this.search.getSearchKeyword()) {
     //   this.search.render(ctx, pageNo)
@@ -2044,8 +2064,10 @@ export class DrawPdf {
       this.position.computePositionList()
       // 区域信息
       this.area.compute()
-      // 文本框信息
+      // 文本框和形状信息
       this.textBox.compute()
+      this.shape.compute()
+      this._warnUnregisteredShapeTypes()
       // 涂鸦信息
       if (this.isGraffitiMode()) {
         this.graffiti.compute()
@@ -2086,8 +2108,8 @@ export class DrawPdf {
             }
           }
         }
-        // canvas-editor-pdf: footnotes and text boxes keep their content in
-        // valueList (upstream's export predates both)
+        // canvas-editor-pdf: footnotes, text boxes and shapes keep their
+        // content in valueList (upstream's export predates them)
         if (element.valueList) {
           collect(element.valueList)
         }
@@ -2110,6 +2132,24 @@ export class DrawPdf {
           'non-Latin text will not render). Load it with ' +
           '{ loadDefaultFonts: true } (and await defaultFontsLoadedPromise ' +
           'before render) or downloadFont().'
+      )
+    }
+  }
+
+  // canvas-editor-pdf: a shape type that is neither built in nor registered
+  // with register.shapeList is drawn as a rectangle (drawShapePath's
+  // fallback), where the editor drew the custom outline. The outline is a
+  // function the editor registered at runtime, never part of the document, so
+  // it has to be registered here too; say so, once per type.
+  private _warnUnregisteredShapeTypes() {
+    for (const type of this.shape.getUnknownShapeTypeList()) {
+      if (this.warnedShapeTypeSet.has(type)) continue
+      this.warnedShapeTypeSet.add(type)
+      console.warn(
+        `canvas-editor-pdf: shape type "${type}" is neither built in nor ` +
+          'registered, so it is drawn as a rectangle. Register the same ' +
+          'definition the editor got with instance.register.shapeList() ' +
+          'before render().'
       )
     }
   }

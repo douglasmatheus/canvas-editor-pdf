@@ -58,6 +58,7 @@ import { ITr } from '../interface/table/Tr'
 import { IEditorOption } from '../interface/Editor'
 import { IElement } from '../interface/Element'
 import { ElementType } from '../dataset/enum/Element'
+import { ShapeType } from '../dataset/enum/Shape'
 import { RowFlex } from '../dataset/enum/Row'
 import { EditorMode } from '../dataset/enum/Editor'
 import {
@@ -288,6 +289,9 @@ export function formatElementList(
         isForceCompensation: true
       })
       el.valueList = valueList
+    } else if (el.type === ElementType.SHAPE) {
+      el.id = el.id || getUUID()
+      el.shape = el.shape || { type: ShapeType.RECT }
     } else if (el.type === ElementType.TABLE) {
       const tableId = getUUID()
       el.id = tableId
@@ -1698,7 +1702,8 @@ export function getTextFromElementList(elementList: IElement[]) {
         text += element.valueList!.map(v => v.value).join('')
       } else if (
         element.type === ElementType.TITLE ||
-        element.type === ElementType.TEXT_BOX
+        element.type === ElementType.TEXT_BOX ||
+        element.type === ElementType.SHAPE
       ) {
         text += `${buildText(zipElementList(element.valueList!))}`
       } else if (element.type === ElementType.LIST) {
@@ -1763,7 +1768,18 @@ export function getIsBlockElement(element?: IElement) {
     // 非独占行表格参与行内排版，不作为块元素
     !getIsEmbedTable(element) &&
     (BLOCK_ELEMENT_TYPE.includes(element.type) ||
-      element.imgDisplay === ImageDisplay.INLINE)
+      element.imgDisplay === ImageDisplay.INLINE ||
+      // 上下型环绕形状独占一行
+      element.shapeDisplay === ImageDisplay.INLINE)
+  )
+}
+
+// 行内形状：嵌入型/上下型随文字排版，其余为浮动锚点
+export function getIsShapeInFlow(element?: IElement) {
+  return (
+    element?.type === ElementType.SHAPE &&
+    (element.shapeDisplay === ImageDisplay.BLOCK ||
+      element.shapeDisplay === ImageDisplay.INLINE)
   )
 }
 

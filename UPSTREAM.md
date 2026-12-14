@@ -32,15 +32,88 @@ ported.
 
 | | |
 |---|---|
-| Date | 2026-12-05 |
-| Reviewed through | `d72ba967` — *chore(deps-dev): bump the dev-dependencies group with 4 updates #1534* (`origin/main`) |
-| Upstream version | 1.3.0 (plus three unreleased commits) |
+| Date | 2026-12-14 |
+| Reviewed through | `34aa9ed2` — *release: v1.4.0* (`origin/main`) |
+| Upstream version | 1.4.0 |
 
 ## Review log
 
 Newest first. The window in each heading is exhaustive — run
 `git -C <upstream> log --oneline <window>` to check every commit is accounted
 for below.
+
+### 2026-12-14 — reviewed `d72ba967..origin/main` (4 commits)
+
+Upstream released **1.4.0**: the text box and `tableDisplay` ported on
+2026-12-04/05 plus the shapes below. `devDependencies` bumped to
+`@hufe921/canvas-editor@^1.4.0`; the consumer-boundary check passes with
+`ElementType.SHAPE` and the `shape` / `shapeDisplay` attributes.
+
+Every PDF the suite already wrote is unchanged: 123 byte-identical
+(`/CreationDate` and `/ID` stripped), and the 43 from tests that load the TTF
+fonts pixel for pixel when rasterized. Covered by
+[tests/integration/shape.test.ts](tests/integration/shape.test.ts) (26
+cases), which cannot even load on the pre-sync code (no `ShapeType`).
+
+**Ported**
+
+- `9e7823e7` — shape insertion and editing #1535. `dataset/enum/Shape.ts`,
+  `dataset/constant/Shape.ts`, `interface/Shape.ts`, `ElementType.SHAPE`,
+  `IShapeElement`, `shape` in the zip attributes, the `formatElementList` /
+  `getTextFromElementList` branches, the `LayoutEngine` and `Position` anchor
+  hunks, and in `DrawPdf`: `getShape`, the `drawRow` branch,
+  `shape.compute()` after `textBox.compute()` and `shape.render` after
+  `textBox.render`. [src/core/draw/particle/shape/ShapePath.ts](src/core/draw/particle/shape/ShapePath.ts)
+  is a copy; [ShapeParticle.ts](src/core/draw/particle/shape/ShapeParticle.ts)
+  is the layout and painting half of upstream's file.
+  - *Adapted:* jsPDF's context2d keeps `globalAlpha` but never applies it, so
+    each `globalAlpha` in `_renderShape` / `_renderText` is followed by a
+    `setGState` with the same opacity (as `Watermark` does); without it
+    `opacity` / `fillOpacity` / `strokeOpacity` had no effect.
+    `registerShapeList` is kept without its `draw.render()` call (register
+    before `render()`). [src/core/register/Register.ts](src/core/register/Register.ts)
+    is upstream's `Register` with `shapeList` only, exposed as
+    `DrawPdf.register` as upstream's `Editor` exposes `editor.register`; its
+    other members (`contextMenuList`, `getContextMenuList`, `shortcutList`,
+    `langMap`) plug into editor UI. `compute` drops the reset of the shape being
+    edited; the trace-hidden checks and the draft layout are dropped;
+    `_renderText` passes `drawRow` no `keyContext` / `isDrawRange` /
+    `isRangeInPlace` and opens no SVG group, as `TextBox` does.
+  - *Left out:* `ShapeTool` (selection box, move/resize/rotate handles, a DOM
+    overlay) and its CSS; the editing half of `ShapeParticle` (`insertShape`,
+    `setShapeProperties`, `locationShape`, `deleteShape`, `exitShape`,
+    `moveAnchor`, `enterEdit`, the drag-to-create draft, `getPositionByXY`
+    and the position-context getters) and every caller of it: `Command` /
+    `CommandAdapt`, the event handlers, the `isShape`
+    branches of `getContextInnerWidth`, `getRowList`, `getElementList`,
+    `getMainElementList` and `Position`, the `ICurrentPosition` /
+    `IPositionContext` fields, `IncrementalRowComputer`, the word-count
+    worker; `getShapePathData` (builds gallery thumbnails through the SVG
+    scene's `PathCompiler`) and the `index.ts` exports; `isRangeInPlace` on
+    `IDrawRowPayload` and the `TextBox` line that passes it (selection
+    layer); the `SceneCompiler` clip-path fix; i18n, docs, `main.ts`.
+  - *Also added:* `_warnUnregisteredShapeTypes` in `DrawPdf` (with
+    `ShapeParticle.getUnknownShapeTypeList`): a type that is neither built in
+    nor registered falls back to a rectangle, so `render()` warns once per
+    type, as it does for unregistered fonts. The shape types are exported
+    from the entry points (`ICustomShape`, `IShapePathContext`,
+    `IShapePathPayload`). Covered by the *custom shapes* cases in
+    [tests/integration/shape.test.ts](tests/integration/shape.test.ts).
+- `d3176395` — shape display modes #1535. `shapeDisplay` on
+  `IShapeElement` and in the zip attributes, `getIsShapeInFlow` and the
+  `getIsBlockElement` clause in `utils/element.ts`, every `LayoutEngine` hunk
+  (in-flow metrics, rotated bounding box, ascent, forced row break), the
+  `Position` offset and anchor hunks, `_applyInlinePosition` /
+  `renderInline` / the `displays` filter in `ShapeParticle`, and in
+  `DrawPdf.drawRow` the in-flow branch plus the `FLOAT_BOTTOM` layer in
+  `_drawPage`.
+  - *Left out:* `changeShapeDisplay` (`Command` / `CommandAdapt`), the
+    context menu, `ShapeTool`, the hit-testing by display in `Position` and
+    `getPositionByXY`, i18n and docs.
+
+**Ignored** — no bearing on this library
+
+- `34aa9ed2` (release), `f5d1c5db` (dev-dependency bumps).
 
 ### 2026-12-05 — reviewed `6b9fe43b..origin/main` (2 commits)
 

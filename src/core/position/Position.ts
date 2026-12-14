@@ -31,7 +31,8 @@ import { DeepRequired } from '../../interface/Common'
 import {
   getFirstLineIndentElement,
   getIsBlockElement,
-  getIsEmbedTable
+  getIsEmbedTable,
+  getIsShapeInFlow
 } from '../../utils/element'
 import { RowFlex } from '../../dataset/enum/Row'
 import { ElementType } from '../../dataset/enum/Element'
@@ -478,7 +479,10 @@ export class Position {
           !element.hide &&
           ((element.imgDisplay !== ImageDisplay.INLINE &&
             element.type === ElementType.IMAGE) ||
-            element.type === ElementType.LATEX)
+            element.type === ElementType.LATEX ||
+            // 嵌入型形状与普通行内图片同款偏移
+            (getIsShapeInFlow(element) &&
+              element.shapeDisplay !== ImageDisplay.INLINE))
             ? curRow.ascent - metrics.height
             : curRow.ascent
         if (visualXList) x = visualXList[j]
@@ -550,8 +554,11 @@ export class Position {
             zone
           })
         }
-        // 文本框锚点不占版面，沿用上一位置信息
-        if (element.type === ElementType.TEXT_BOX) {
+        // 文本框和浮动形状锚点不占版面，沿用上一位置信息
+        if (
+          element.type === ElementType.TEXT_BOX ||
+          (element.type === ElementType.SHAPE && !getIsShapeInFlow(element))
+        ) {
           const prePosition = positionList[positionList.length - 1]
           if (prePosition) {
             positionItem.metrics = prePosition.metrics
