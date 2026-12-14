@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.11.0 (2026-12-14)
 
 ### Added
 - Text boxes: `textBox` elements (canvas-editor 1.4.0 #888). The element
