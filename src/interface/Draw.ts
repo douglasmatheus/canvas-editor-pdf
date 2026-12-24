@@ -21,8 +21,9 @@ export interface IForceUpdateOption {
 export interface IDrawImagePayload {
   id?: string
   conceptId?: string
-  width: number
-  height: number
+  // 不传时按图片原始尺寸插入
+  width?: number
+  height?: number
   value: string
   imgDisplay?: ImageDisplay
   extension?: unknown
@@ -71,6 +72,7 @@ export interface IAppendElementListOption {
 export interface IGetImageOption {
   pixelRatio?: number
   mode?: EditorMode
+  // 不传时,支持 HTML-in-Canvas 的浏览器(Chrome 157+)由 Canvas 后端原生叠加
   snapDomFunction?: (iframe: HTMLIFrameElement) => Promise<string>
 }
 

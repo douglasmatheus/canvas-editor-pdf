@@ -67,6 +67,7 @@ import {
   TdBorder
 } from '../dataset/enum/table/Table'
 // import { mergeOption } from './option'
+import { formatNumberValueElementList, getNumberFormat } from './numberFormat'
 
 export function unzipElementList(elementList: IElement[]): IElement[] {
   const result: IElement[] = []
@@ -548,6 +549,8 @@ export function formatElementList(
             isHandleFirstElement: false,
             isForceCompensation: false
           })
+          // 数值控件配置了格式：初始值按格式显示
+          formatNumberValueElementList(valueList, getNumberFormat(el.control))
           for (let v = 0; v < valueList.length; v++) {
             const element = valueList[v]
             const value = element.value

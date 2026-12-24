@@ -52,6 +52,20 @@ export interface IControlDate {
   dateFormat?: string
 }
 
+// 数值控件格式（符号均为单字符）
+export interface IControlNumberFormat {
+  thousandsSeparator?: string // 千分位分隔符，如 ','、'.'，缺省不加千分位
+  decimalPlaces?: number // 小数位数：不足补 0，超出四舍五入，缺省不固定
+  decimalSeparator?: string // 小数符号，缺省 '.'
+}
+
+export interface IControlNumber {
+  numberExclusiveOptions?: {
+    calculatorDisabled?: boolean
+    format?: IControlNumberFormat
+  }
+}
+
 export interface IControlHighlightRule {
   keyword: string
   alpha?: number
@@ -104,7 +118,8 @@ export type IControl = IControlBasic &
   Partial<IControlSelect> &
   Partial<IControlCheckbox> &
   Partial<IControlRadio> &
-  Partial<IControlDate>
+  Partial<IControlDate> &
+  Partial<IControlNumber>
 
 export interface IControlOption {
   placeholderColor?: string

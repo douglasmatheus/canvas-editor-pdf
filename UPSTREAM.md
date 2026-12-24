@@ -32,15 +32,65 @@ ported.
 
 | | |
 |---|---|
-| Date | 2026-12-14 |
-| Reviewed through | `34aa9ed2` — *release: v1.4.0* (`origin/main`) |
-| Upstream version | 1.4.0 |
+| Date | 2026-12-24 |
+| Reviewed through | `85898c42` — *fix: restore the original text when undoing trace edits #1542* (`origin/main`) |
+| Upstream version | 1.4.0 (unreleased commits on top) |
 
 ## Review log
 
 Newest first. The window in each heading is exhaustive — run
 `git -C <upstream> log --oneline <window>` to check every commit is accounted
 for below.
+
+### 2026-12-24 — reviewed `34aa9ed2..origin/main` (7 commits)
+
+No release; npm still has 1.4.0, so `devDependencies` stays at `^1.4.0`. The
+local `IControl` gains `IControlNumber` (with the new `format`) ahead of it;
+every member is optional, so 1.4.0's element type stays assignable (the
+consumer-boundary check passes).
+
+No PDF the suite already wrote can change: `formatNumberValueElementList`
+returns at once when the control has no `format`, and no existing fixture
+sets one. Covered by
+[tests/integration/number-format.test.ts](tests/integration/number-format.test.ts);
+3 of its 6 cases fail on the pre-sync code (the already-formatted, not-a-number
+and no-format cases pass there anyway).
+
+**Ported**
+
+- `78cf748c` — number control format #1538.
+  [src/utils/numberFormat.ts](src/utils/numberFormat.ts) is a copy (only
+  `getNumberFormat` and `formatNumberValueElementList` are called here; the
+  rest is kept so the file stays diffable), `IControlNumberFormat` and
+  `IControlNumber` in `interface/Control.ts` (`IControlNumber` itself, with
+  `calculatorDisabled`, predates this window and had not been copied), and
+  the `formatElementList` hunk in `utils/element.ts`.
+  - *Left out:* every `Control` / `NumberControl` hunk (`getValueById`,
+    `setValueListById`, `formatNumberValueList`, `setPropertiesById`, the
+    keyboard editing), `main.ts`, `mock.ts`, docs.
+- `b6c7b5e1` — insert images without a size #1537. Only `width` / `height`
+  becoming optional on `IDrawImagePayload` (`interface/Draw.ts`), a type the
+  fork keeps in step but does not use.
+  - *Left out:* `loadImageSize` in `utils/index.ts` and its callers
+    (`CommandAdapt.executeImage`, `Control.setValueListById`): the size is
+    filled in before the element enters the document, so a saved image
+    always carries one.
+- `e41e76c4` — export iframe blocks natively via HTML-in-Canvas #1540. Only
+  the comment on `IGetImageOption.snapDomFunction` (`interface/Draw.ts`).
+  - *Left out:* `drawIframeToPageNative` in `BlockParticle`, the `Draw.getImage`
+    branch, `supportsHtmlInCanvas` and the `IFrameBlock.defineIframeProperties`
+    rename: they rasterize the live iframes in the editor's page canvases
+    (DOM, Chrome 157+), which the exporter does not have.
+
+**Not ported**
+
+- `a49684b5` — native Popover API for the context menu. Context menu.
+- `c4d31eb1` — search after an emoji #1541. Search.
+- `85898c42` — undoing trace edits #1542. Trace mode / incremental layout.
+
+**Ignored** — no bearing on this library
+
+- `1edb7aa7` (dev-dependency bumps).
 
 ### 2026-12-14 — reviewed `d72ba967..origin/main` (4 commits)
 
