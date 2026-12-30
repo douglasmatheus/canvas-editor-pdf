@@ -4,8 +4,9 @@
 
 ### Added
 - Number control formats: `numberExclusiveOptions.format` on a number control
-  (canvas-editor #1538) — `thousandsSeparator`, `decimalPlaces` (padded with
-  zeros, extra digits rounded half up) and `decimalSeparator` (default `.`).
+  (canvas-editor 1.5.0 #1538) — `thousandsSeparator`, `decimalPlaces` (padded
+  with zeros, extra digits rounded half up) and `decimalSeparator` (default
+  `.`).
   The value is drawn in that format, as the editor shows it (`1234.5` with
   `{ thousandsSeparator: ',', decimalPlaces: 2 }` → `1,234.50`); a value that
   is already formatted, or is not a number, is drawn as it is.

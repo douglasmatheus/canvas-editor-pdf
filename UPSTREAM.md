@@ -32,15 +32,42 @@ ported.
 
 | | |
 |---|---|
-| Date | 2026-12-24 |
-| Reviewed through | `85898c42` — *fix: restore the original text when undoing trace edits #1542* (`origin/main`) |
-| Upstream version | 1.4.0 (unreleased commits on top) |
+| Date | 2026-12-30 |
+| Reviewed through | `c9289d76` — *fix: ignore empty controls in min and max compute expressions #1548* (`origin/main`) |
+| Upstream version | 1.5.0 (unreleased commits on top) |
 
 ## Review log
 
 Newest first. The window in each heading is exhaustive — run
 `git -C <upstream> log --oneline <window>` to check every commit is accounted
 for below.
+
+### 2026-12-30 — reviewed `85898c42..origin/main` (7 commits)
+
+Upstream released **1.5.0**: the number control format ported on 2026-12-24,
+plus editor-only changes. `devDependencies` bumped to
+`@hufe921/canvas-editor@^1.5.0`; the consumer-boundary check passes. Nothing
+in this window reaches the PDF, so `src/` is unchanged.
+
+**Not ported**
+
+- `2f572d4d` — rows of nested tables imported twice from HTML #1543.
+  `getElementListByHTML` in `utils/element.ts` only (paste / `setHTML`): the
+  fork's copy is a vestigial clipboard importer with no callers and is not
+  exported.
+- `327d3d2c` — spaces in SVG text #1545. `SvgNodeFactory`, the SVG scene: a
+  CSS `white-space` rule on the DOM node. Nothing a particle draws changes.
+- `8a42987c` — word count of dates and tabs #1546. Word-count worker.
+- `f8b07619` — date range validation #1547. `Validate`, and
+  `DatePicker.parseDate` moved to `utils/date.ts`. The fork has no validation,
+  and its `DatePicker` never had `parseDate` (`b598ce92`, not ported), so
+  nothing here would call the moved function.
+- `c9289d76` — empty controls in `min` / `max` expressions #1548. Cascade
+  (controls).
+
+**Ignored** — no bearing on this library
+
+- `71e28939` (release), `29a2da29` (dev-dependency bumps).
 
 ### 2026-12-24 — reviewed `34aa9ed2..origin/main` (7 commits)
 
